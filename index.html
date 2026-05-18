@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DIMOP Plusz – ÉFK Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  /* Source Sans 3 beágyazása (Semibold = 600) */
+  @import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap');
+
+  :root {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface2: #f1f5f9;
+    --border: #e2e8f0;
+    --accent: #4661E4; /* Kért kiemelt betűszín */
+    --accent2: #10b981;
+    --accent3: #f59e0b;
+    --accent4: #ef4444;
+    --accent5: #8b5cf6;
+    --text: #1e293b;
+    --muted: #64748b;
+    --prior1: #4661E4;
+    --prior2: #10b981;
+    --prior3: #f59e0b;
+    --prior4: #ec4899;
+    --prior5: #8b5cf6;
+    --prior6: #14b8a6;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Source Sans 3', sans-serif;
+    font-weight: 600; /* Alapértelmezett Semibold */
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* HEADER */
+  header {
+    padding: 28px 40px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    background: #ffffff;
+  }
+
+  .header-left h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .header-left h1 span { color: var(--accent); }
+  .header-left p { font-size: 0.85rem; color: var(--accent); margin-top: 4px; }
+
+  .badge {
+    background: rgba(70, 97, 228, 0.1);
+    border: 1px solid rgba(70, 97, 228, 0.3);
+    color: var(--accent);
+    font-size: 0.8rem;
+    padding: 4px 10px;
+    border-radius: 4px;
+    letter-spacing: 0.05em;
+  }
+
+  /* KPI ROW */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    padding: 24px 40px;
+  }
+  @media(max-width:900px){ .kpi-row { grid-template-columns: repeat(2,1fr); } }
+  @media(max-width:500px){ .kpi-row { grid-template-columns: 1fr; padding: 16px 20px; } }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .2s, transform .2s;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    
+    /* Teljes középre zárás a kártyában */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .kpi-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .kpi-card::before {
+    content:'';
+    position:absolute; top:0; left:0; right:0; height:4px;
+    background: var(--kpi-color, var(--accent));
+  }
+  .kpi-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-value { font-size: 2.2rem; font-weight: 700; margin: 6px 0 2px; letter-spacing: -0.03em; color: var(--accent); }
+  .kpi-sub { font-size: 0.8rem; color: var(--muted); }
+
+  /* FILTERS */
+  .filters {
+    padding: 0 40px 20px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .filter-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+  .filter-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-family: 'Source Sans 3', sans-serif;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .filter-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .search-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-family: 'Source Sans 3', sans-serif;
+    font-weight: 600;
+    font-size: 0.85rem;
+    width: 240px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  .search-box::placeholder { color: var(--muted); }
+
+  /* CHARTS GRID */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 0 40px 20px;
+  }
+  @media(max-width:800px){ .charts-grid { grid-template-columns: 1fr; padding: 0 20px 20px; } }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    
+    /* Teljes középre zárás a kártyában */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .chart-title {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+  .chart-wrap { position: relative; height: 220px; width: 100%; }
+
+  /* TABLE */
+  .table-section {
+    padding: 0 40px 40px;
+  }
+  @media(max-width:600px){ .table-section { padding: 0 20px 32px; } }
+
+  .table-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .table-title {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .count-badge {
+    font-size: 0.8rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 3px 10px;
+    border-radius: 4px;
+  }
+
+  .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  thead tr { background: var(--surface2); }
+  thead th {
+    padding: 12px 14px;
+    text-align: left;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+  thead th:hover { color: var(--accent); }
+  thead th .sort-icon { margin-left: 4px; opacity: 0.5; }
+  thead th.sorted .sort-icon { opacity: 1; color: var(--accent); }
+
+  tbody tr { border-top: 1px solid var(--border); transition: background .1s; }
+  tbody tr:hover { background: rgba(70, 97, 228, 0.03); }
+  td { padding: 12px 14px; vertical-align: middle; }
+
+  .prior-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .eljáras-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    border: 1px solid;
+    white-space: nowrap;
+  }
+
+  .title-cell {
+    max-width: 340px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text);
+  }
+  .id-cell { font-size: 0.85rem; color: var(--accent); white-space: nowrap; font-weight: 700; }
+  .amount-cell { text-align: right; white-space: nowrap; }
+
+  .bar-inline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .bar-track {
+    flex: 1;
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 3px;
+    overflow: hidden;
+    min-width: 60px;
+  }
+  .bar-fill { height: 100%; border-radius: 3px; background: var(--accent); }
+
+  .no-results {
+    text-align: center;
+    padding: 40px;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  /* Pagination */
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 14px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .page-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 5px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-family: 'Source Sans 3', sans-serif;
+    font-weight: 600;
+    font-size: 0.8rem;
+    transition: all .15s;
+  }
+  .page-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .page-btn:disabled { opacity: 0.35; cursor: default; }
+  .page-btn.current { background: var(--accent); border-color: var(--accent); color: #fff; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>1158/2023. (IV. 27.) Korm. határozat a DIMOP Plusz éves fejlesztési keretének megállapításáról (2026.02.06. hatályos állapot szerint)</h1>
+    <p>Felhívások áttekintése</p>
+  </div>
+  <span class="badge">2023 – 2026</span>
+</header>
+
+<!-- KPI -->
+<div class="kpi-row">
+  <div class="kpi-card" style="--kpi-color:#4661E4">
+    <div class="kpi-label">Összes felhívás</div>
+    <div class="kpi-value" id="kpi-total">75</div>
+    <div class="kpi-sub">db projekt</div>
+  </div>
+  <div class="kpi-card" style="--kpi-color:#10b981">
+    <div class="kpi-label">Keretösszeg</div>
+    <div class="kpi-value" id="kpi-sum" style="color:#10b981;">909,9</div>
+    <div class="kpi-sub">Milliárd Ft</div>
+  </div>
+  <div class="kpi-card" style="--kpi-color:#f59e0b">
+    <div class="kpi-label">Priorizációs szintek</div>
+    <div class="kpi-value" style="color:#f59e0b;">6</div>
+    <div class="kpi-sub">1–6. prior</div>
+  </div>
+  <div class="kpi-card" style="--kpi-color:#8b5cf6">
+    <div class="kpi-label">Eljárásrendek</div>
+    <div class="kpi-value" style="color:#8b5cf6;">4</div>
+    <div class="kpi-sub">típus</div>
+  </div>
+</div>
+
+<!-- FILTERS -->
+<div class="filters">
+  <span class="filter-label">Prior:</span>
+  <button class="filter-btn active" data-prior="all">Összes</button>
+  <button class="filter-btn" data-prior="1. prior">1.</button>
+  <button class="filter-btn" data-prior="2. prior">2.</button>
+  <button class="filter-btn" data-prior="3. prior">3.</button>
+  <button class="filter-btn" data-prior="4. prior">4.</button>
+  <button class="filter-btn" data-prior="5. prior">5.</button>
+  <button class="filter-btn" data-prior="6. prior">6.</button>
+  <span class="filter-label" style="margin-left:8px">Eljárás:</span>
+  <button class="filter-btn active" data-eljáras="all">Összes</button>
+  <button class="filter-btn" data-eljáras="kiemelt">Kiemelt</button>
+  <button class="filter-btn" data-eljáras="standard">Standard</button>
+  <button class="filter-btn" data-eljáras="egyszerűsített">Egyszerűsített</button>
+  <button class="filter-btn" data-eljáras="pénzügyi eszköz">Pénzügyi</button>
+  <input class="search-box" type="text" id="searchInput" placeholder="🔍  Keresés azonosítóra, címre...">
+</div>
+
+<!-- CHARTS -->
+<div class="charts-grid">
+  <div class="chart-card">
+    <div class="chart-title">Felhívások évenként (db)</div>
+    <div class="chart-wrap"><canvas id="chartYear"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Eljárásrend megoszlása</div>
+    <div class="chart-wrap"><canvas id="chartType"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Keretösszeg priorként (Mrd Ft)</div>
+    <div class="chart-wrap"><canvas id="chartPrior"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Keretösszeg évente (Mrd Ft)</div>
+    <div class="chart-wrap"><canvas id="chartYearSum"></canvas></div>
+  </div>
+</div>
+
+<!-- TABLE -->
+<div class="table-section">
+  <div class="table-header">
+    <span class="table-title">Felhívások listája</span>
+    <span class="count-badge" id="rowCount">75 felhívás</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th data-col="id">Azonosító <span class="sort-icon">↕</span></th>
+          <th data-col="prior">Prior <span class="sort-icon">↕</span></th>
+          <th data-col="title">Felhívás címe <span class="sort-icon">↕</span></th>
+          <th data-col="eljáras">Eljárásrend <span class="sort-icon">↕</span></th>
+          <th data-col="year">Év <span class="sort-icon">↕</span></th>
+          <th data-col="amount">Keretösszeg (Mrd Ft) <span class="sort-icon">↕</span></th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<script>
+const RAW = [
+  ["1. prior","DIMOP Plusz-1.1.1","Digitális vállalkozások kutatás-fejlesztésének, innovációjának és piacra lépésének célzott támogatása, mentorálása",6,"kiemelt",2023],
+  ["1. prior","DIMOP Plusz-1.1.2/A","Dedikált K+F+I és piacra lépést támogató program – Digitális termék-innovációs fejlesztések",10.05,"standard",2024],
+  ["1. prior","DIMOP Plusz-1.1.2/B","Dedikált K+F+I és piacra lépést támogató program – Vállalati digitális K+F fejlesztések",19.255,"standard",2024],
+  ["1. prior","DIMOP Plusz-1.1.2/C","Dedikált K+F+I és piacra lépést támogató program – Komplex digitális K+F fejlesztések",3.14,"standard",2024],
+  ["1. prior","DIMOP Plusz-1.1.3","Digitális kutatási műhelyek kialakítása vállalkozások K+F+I támogatása érdekében",5.68,"standard",2026],
+  ["1. prior","DIMOP Plusz-1.2.1","Vállalkozások a digitális térben – digitális megoldások és technológiák beépülésének támogatása",11.9,"kiemelt",2023],
+  ["1. prior","DIMOP Plusz-1.2.2","Iparági non-profit szereplők bevonásával ágazati modell megoldások létrehozása",22.7,"standard",2024],
+  ["1. prior","DIMOP Plusz-1.2.3/A","Mikro-, kis- és középvállalkozások digitalizációjának támogatása kombinált hiteltermék keretében",29.36,"pénzügyi eszköz",2024],
+  ["1. prior","DIMOP Plusz-1.2.3/B","Kis- és középvállalkozások digitalizációjának támogatása hitelprogram keretében",7.34,"pénzügyi eszköz",2024],
+  ["1. prior","DIMOP Plusz-1.2.3/C","Mikro-, kis- és középvállalkozások digitalizációjának támogatása garanciaprogram keretében",11.585,"pénzügyi eszköz",2026],
+  ["1. prior","DIMOP Plusz-1.2.4","Emelt szintű technológiák – mesterséges intelligencia és big-data megoldások vállalkozási beépülésének támogatása",10,"kiemelt",2024],
+  ["1. prior","DIMOP Plusz-1.2.5","Az adatvagyon gazdaságban történő felhasználhatóságát biztosító szolgáltatások létrehozása",7,"kiemelt",2026],
+  ["1. prior","DIMOP Plusz-1.2.6","KKV-k növekedési lehetőségeinek támogatása (I. kör)",8.31,"egyszerűsített",2024],
+  ["1. prior","DIMOP Plusz-1.2.6/B","KKV-k növekedési lehetőségeinek támogatása (II. kör)",30,"egyszerűsített",2026],
+  ["1. prior","DIMOP Plusz-1.2.6/C","KKV-k növekedési lehetőségeinek támogatása (III. kör, Budapest)",2,"egyszerűsített",2026],
+  ["1. prior","DIMOP Plusz-1.2.7","Modern Vállalkozások Program 2.0",18,"kiemelt",2023],
+  ["1. prior","DIMOP Plusz-1.2.8","Védelmi és biztonsági innovációs ökoszisztéma és nemzeti ellátási lánc fejlesztése",3,"kiemelt",2026],
+  ["1. prior","DIMOP Plusz-1.3.1","E-közigazgatási azonosítási és jogosultság kezelés megújítása, digitális mobiltárca bevezetése",10.5,"kiemelt",2023],
+  ["1. prior","DIMOP Plusz-1.3.2","Elektronikus ügyintézési felületek korszerűsítése",16.07,"kiemelt",2023],
+  ["1. prior","DIMOP Plusz-1.3.3","Virtuális kormányablak",12.8,"kiemelt",2023],
+  ["1. prior","DIMOP Plusz-1.3.4","Adó- és vámügyi szakrendszerek digitális transzformációja",2,"kiemelt",2026],
+  ["1. prior","DIMOP Plusz-1.3.6","Jogi személyer egységes nyilvántartása és JOGi Asszisztens Rendszer",15,"kiemelt",2023],
+  ["1. prior","DIMOP Plusz-1.3.7","Komplex jogviszony-nyilvántartás és egészségügyi intézményrendszer prevenciós képességének fokozása",12,"kiemelt",2023],
+  ["1. prior","DIMOP Plusz-1.3.9","Életesemény alapú, teljes felhasználói életutat lefedő állampolgári információs megoldások",21,"kiemelt",2023],
+  ["1. prior","DIMOP Plusz-1.3.10","Határokon átnyúló digitális szolgáltatások – Egységes Digitális Kapu csatlakozás",5,"kiemelt",2023],
+  ["1. prior","DIMOP Plusz-1.3.11","Evidencia-alapú döntéshozatalt támogató adatterek – KSH fejlesztések",5.4,"kiemelt",2025],
+  ["1. prior","DIMOP Plusz-1.3.12","Evidencia-alapú egészségügyi-kormányzati döntéshozatalt, adatvagyon kiaknázását szolgáló fejlesztések",10,"kiemelt",2023],
+  ["1. prior","DIMOP Plusz-1.3.13","Kiberfelderítési képességek fejlesztése",1,"kiemelt",2025],
+  ["1. prior","DIMOP Plusz-1.3.14","Térinformatikai fejlesztések",2,"kiemelt",2025],
+  ["1. prior","DIMOP Plusz-1.3.15","DataCity Platform és Pilot program",2,"kiemelt",2025],
+  ["1. prior","DIMOP Plusz-1.3.16","Digitális Állampolgárság Program – állami fejlesztések",8.455,"egyszerűsített",2026],
+  ["1. prior","DIMOP Plusz-1.3.17","Digitális Állampolgárság Program – vállalkozások számára",5.455,"kiemelt",2026],
+  ["1. prior","DIMOP Plusz-1.3.19","Digitális állattartói profil kialakítása (FELIR GO!)",3,"kiemelt",2025],
+  ["1. prior","DIMOP Plusz-1.3.20","Nemzeti Kiberbiztonsági Platform",4,"kiemelt",2026],
+  ["1. prior","DIMOP Plusz-1.3.21","Evidencia-alapú kormányzati döntéshozatalt támogató Vagyonkataszter Rendszer",4,"kiemelt",2026],
+  ["1. prior","DIMOP Plusz-1.3.22","IKIR bővítése és Versenyképes Járások Program informatikai támogatása",5,"kiemelt",2026],
+  ["1. prior","DIMOP Plusz-1.3.23","Innovatív informatikai megoldások az egészségügy területén",8.1,"kiemelt",2026],
+  ["2. prior","DIMOP Plusz-2.1.1","Energia menedzsment rendszerek fejlesztése és bevezetése önkormányzatok számára",18.872,"standard",2024],
+  ["2. prior","DIMOP Plusz-2.1.2","MI-vel megtámogatott informatikai döntéstámogató rendszerek – energetikai adatok",11.7,"kiemelt",2023],
+  ["2. prior","DIMOP Plusz-2.1.3","Az energia hatékony felhasználását támogató informatikai megoldások fejlesztése közszolgálati intézményeknek",9.7,"kiemelt",2023],
+  ["2. prior","DIMOP Plusz-2.1.4/A","Energia hatékony megoldások bevezetése közszolgálati intézményeknél (egészségügy)",2.156,"kiemelt",2025],
+  ["2. prior","DIMOP Plusz-2.1.4/B","Energia hatékony megoldások bevezetése közszolgálati intézményeknél (oktatás)",3.044,"kiemelt",2025],
+  ["2. prior","DIMOP Plusz-2.2.1","Megújuló és decentralizált villamosenergia-termelés adatfeldolgozási protokolljai",6.4,"kiemelt",2025],
+  ["2. prior","DIMOP Plusz-2.2.2","Villamos energia elosztói engedélyesek digitalizációs fejlesztései",27.866,"standard",2024],
+  ["2. prior","DIMOP Plusz-2.2.2/B","Szélsőséges időjárás okozta villamosenergia hálózati havária kezelést támogató fejlesztések",7,"standard",2026],
+  ["2. prior","DIMOP Plusz-2.2.3/A","Az elektromos hálózat alapinfrastruktúra fejlesztésének informatikai támogatása (rendszerirányítás)",8,"kiemelt",2025],
+  ["2. prior","DIMOP Plusz-2.2.3/B","Az elektromos hálózat alapinfrastruktúra fejlesztésének informatikai támogatása (rendszerintegráció)",10.437,"kiemelt",2025],
+  ["2. prior","DIMOP Plusz-2.2.6","Energia közösség létrehozásához és működtetéséhez szükséges rendszerek kifejlesztése",5,"standard",2026],
+  ["2. prior","DIMOP Plusz-2.3.1","Környezeti monitoring rendszer és klímavédelmi adattár kialakítása",15,"kiemelt",2023],
+  ["2. prior","DIMOP Plusz-2.3.2","Korszerű digitális szakrendszerek a vízügyi ágazatban",11.6,"kiemelt",2025],
+  ["2. prior","DIMOP Plusz-2.3.3","Katasztrófavédelmi rendszerek és infrastruktúra fejlesztése éghajlatváltozás ellen",10,"kiemelt",2025],
+  ["2. prior","DIMOP Plusz-2.3.5","Vízügyi monitoring rendszerek kialakítása, fejlesztése",5.75,"kiemelt",2025],
+  ["2. prior","DIMOP Plusz-2.4.1","Illegális hulladéklerakók felszámolását támogató légi távérzékelési rendszer",10.1,"kiemelt",2025],
+  ["2. prior","DIMOP Plusz-2.4.2","Nemzeti Akkumulátor Kataszter Rendszer megvalósítása",4,"kiemelt",2026],
+  ["3. prior","DIMOP Plusz-3.1.1","Gigabitképes hírközlési hálózat fejlesztést támogató al- és felépítmény-nyilvántartás",6.77,"kiemelt",2023],
+  ["3. prior","DIMOP Plusz-3.1.2","Gigabit Magyarország Program",95.46,"standard",2025],
+  ["4. prior","DIMOP Plusz-4.1.1","Ágazati információs rendszerek komplex fejlesztése – köznevelés, szakképzés, felsőoktatás",24.93,"kiemelt",2023],
+  ["4. prior","DIMOP Plusz-4.1.2","A digitális tanulás központi informatikai eszközrendszerének továbbfejlesztése",10,"kiemelt",2023],
+  ["4. prior","DIMOP Plusz-4.1.4","Minőségi digitális kompetencia fejlesztési gyakorlat kialakulásának támogatása",23,"standard",2026],
+  ["4. prior","DIMOP Plusz-4.2.1","A közfeladat ellátásban dolgozók digitális kompetenciáinak fejlesztése",17.5,"kiemelt",2023],
+  ["4. prior","DIMOP Plusz-4.2.2","A digitális kompetenciafejlesztés rendszerének kiterjesztése – DigComp2.2",2.5,"kiemelt",2023],
+  ["4. prior","DIMOP Plusz-4.2.3","Alapszintű állampolgári digitális kompetencia fejlesztése",20,"kiemelt",2023],
+  ["4. prior","DIMOP Plusz-4.2.4","DigKomp alapú magasabb szintű állampolgári kompetencia fejlesztés",20,"kiemelt",2023],
+  ["4. prior","DIMOP Plusz-4.2.5","Algoritmikus gondolkodási és programozási képességek fejlesztése köznevelési intézményekben",7.5,"kiemelt",2023],
+  ["4. prior","DIMOP Plusz-4.2.6","Digitális kompetencia fejlesztés Budapesten: alapszintű, emelt szintű, közfeladat ellátók",14.5,"kiemelt",2023],
+  ["4. prior","DIMOP Plusz-4.2.7","Az egyenlő hozzáférés elősegítése – digitális készségek fenntartható fejlesztése",20.086,"kiemelt",2023],
+  ["4. prior","DIMOP Plusz-4.2.8","Az egyenlő hozzáférés elősegítése – digitális készségek fejlesztése Budapesten",2.114,"kiemelt",2023],
+  ["4. prior","DIMOP Plusz-4.2.9","Esély a digitális tudásra",11.78,"standard",2025],
+  ["5. prior","DIMOP Plusz-5.1.1","HPC infrastruktúra fejlesztése",10,"kiemelt",2026],
+  ["5. prior","DIMOP Plusz-5.1.2/B","Kritikus digitális technológiák – Vállalati digitális K+F fejlesztések",6,"standard",2026],
+  ["5. prior","DIMOP Plusz-5.1.2/C","Kritikus digitális technológiák – Komplex digitális K+F fejlesztések",5,"standard",2026],
+  ["5. prior","DIMOP Plusz-5.1.3/A","Kritikus digitális technológiák – védelmi ipar",5,"standard",2026],
+  ["5. prior","DIMOP Plusz-5.1.3/B","Kritikus digitális technológiák – egészségügy",3,"standard",2026],
+  ["5. prior","DIMOP Plusz-5.1.4","Kockázati tőkeprogram a digitális startup program támogatására",16.7,"pénzügyi eszköz",2026],
+  ["6. prior","DIMOP Plusz-6.1.1","Készségakadémiák létrehozása a kritikus technológiákhoz kapcsolódó munkaerőpiaci képzésekre",63.34,"standard",2026]
+];
+
+const DATA = RAW.map(r => ({ prior: r[0].trim(), id: r[1], title: r[2], amount: r[3], eljáras: r[4], year: r[5] }));
+
+const PRIOR_COLORS = {
+  "1. prior": "#4661E4", /* Módosítva a kért kiemelt kék színre */
+  "2. prior": "#10b981",
+  "3. prior": "#f59e0b",
+  "4. prior": "#ec4899",
+  "5. prior": "#8b5cf6",
+  "6. prior": "#14b8a6"
+};
+const ELJÁRAS_COLORS = {
+  "kiemelt":      { bg: "rgba(70, 97, 228, 0.12)", border: "#4661E4", text: "#4661E4" },
+  "standard":     { bg: "rgba(16,185,129,0.12)", border: "#10b981", text: "#10b981" },
+  "egyszerűsített":   { bg: "rgba(245,158,11,0.12)", border: "#f59e0b", text: "#f59e0b" },
+  "pénzügyi eszköz":  { bg: "rgba(139,92,246,0.12)", border: "#8b5cf6", text: "#8b5cf6" }
+};
+
+const PAGE_SIZE = 15;
+let currentPage = 1;
+let sortCol = null;
+let sortDir = 1;
+let activeFilters = { prior: "all", eljáras: "all" };
+let searchQ = "";
+
+const maxAmount = Math.max(...DATA.map(d => d.amount));
+
+function getFiltered() {
+  return DATA.filter(d => {
+    if (activeFilters.prior !== "all" && d.prior !== activeFilters.prior) return false;
+    if (activeFilters.eljáras !== "all" && d.eljáras !== activeFilters.eljáras) return false;
+    if (searchQ) {
+      const q = searchQ.toLowerCase();
+      if (!d.id.toLowerCase().includes(q) && !d.title.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function getSorted(data) {
+  if (!sortCol) return data;
+  return [...data].sort((a, b) => {
+    let av = a[sortCol], bv = b[sortCol];
+    if (typeof av === "string") return av.localeCompare(bv, "hu") * sortDir;
+    return (av - bv) * sortDir;
+  });
+}
+
+function updateKPIs(data) {
+  document.getElementById("kpi-total").textContent = data.length;
+  const sum = data.reduce((s, d) => s + d.amount, 0);
+  document.getElementById("kpi-sum").textContent = sum.toLocaleString("hu-HU", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+function renderTable(data) {
+  const sorted = getSorted(data);
+  const total = sorted.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (currentPage > pages) currentPage = 1;
+  const slice = sorted.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  document.getElementById("rowCount").textContent = `${total} felhívás`;
+
+  const tbody = document.getElementById("tableBody");
+  if (slice.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" class="no-results">Nincs találat.</td></tr>`;
+  } else {
+    tbody.innerHTML = slice.map(d => {
+      const pc = PRIOR_COLORS[d.prior] || "#888";
+      const ec = ELJÁRAS_COLORS[d.eljáras] || { bg: "#eee", border: "#ccc", text: "#333" };
+      const pct = Math.round((d.amount / maxAmount) * 100);
+      return `<tr>
+        <td class="id-cell">${d.id}</td>
+        <td><span class="prior-pill" style="background:${pc}15;color:${pc};border:1px solid ${pc}33">${d.prior}</span></td>
+        <td><div class="title-cell" title="${d.title}">${d.title}</div></td>
+        <td><span class="eljáras-pill" style="background:${ec.bg};border-color:${ec.border};color:${ec.text}">${d.eljáras}</span></td>
+        <td style="color:#64748b">${d.year}</td>
+        <td class="amount-cell">
+          <div class="bar-inline">
+            <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${pc}"></div></div>
+            <span>${d.amount.toLocaleString("hu-HU", {minimumFractionDigits:2,maximumFractionDigits:2})}</span>
+          </div>
+        </td>
+      </tr>`;
+    }).join("");
+  }
+
+  renderPagination(pages);
+}
+
+function renderPagination(pages) {
+  const el = document.getElementById("pagination");
+  if (pages <= 1) { el.innerHTML = ""; return; }
+  let html = `<span>${currentPage} / ${pages}</span>`;
+  html += `<button class="page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?"disabled":""}>‹</button>`;
+  for (let i = 1; i <= pages; i++) {
+    if (i === 1 || i === pages || Math.abs(i - currentPage) <= 1) {
+      html += `<button class="page-btn ${i===currentPage?"current":""}" onclick="goPage(${i})">${i}</button>`;
+    } else if (Math.abs(i - currentPage) === 2) {
+      html += `<span style="color:var(--muted)">…</span>`;
+    }
+  }
+  html += `<button class="page-btn" onclick="goPage(${currentPage+1})" ${currentPage===pages?"disabled":""}>›</button>`;
+  el.innerHTML = html;
+}
+
+function goPage(p) { currentPage = p; render(); }
+
+let charts = {};
+function renderCharts(data) {
+  const yearCounts = {}, yearSums = {}, priorSums = {}, eljárasCounts = {};
+  data.forEach(d => {
+    yearCounts[d.year] = (yearCounts[d.year] || 0) + 1;
+    yearSums[d.year] = (yearSums[d.year] || 0) + d.amount;
+    const pk = d.prior;
+    priorSums[pk] = (priorSums[pk] || 0) + d.amount;
+    eljárasCounts[d.eljáras] = (eljárasCounts[d.eljáras] || 0) + 1;
+  });
+
+  const years = Object.keys(yearCounts).sort();
+  const priors = Object.keys(priorSums).sort();
+  const eljárasKeys = Object.keys(eljárasCounts);
+
+  const chartDefs = [
+    {
+      id: "chartYear",
+      type: "bar",
+      data: {
+        labels: years,
+        datasets: [{ data: years.map(y => yearCounts[y]), backgroundColor: "#4661E4", borderRadius: 4, barThickness: 28 }]
+      },
+      opts: { plugins: { legend: { display: false } }, scales: { x: { grid: { color: "#e2e8f0" }, ticks: { color: "#64748b", font: { family: "Source Sans 3", weight: "600" } } }, y: { grid: { color: "#e2e8f0" }, ticks: { color: "#64748b", stepSize: 5, font: { family: "Source Sans 3", weight: "600" } } } } }
+    },
+    {
+      id: "chartType",
+      type: "doughnut",
+      data: {
+        labels: eljárasKeys,
+        datasets: [{ data: eljárasKeys.map(e => eljárasCounts[e]), backgroundColor: eljárasKeys.map(e => (ELJÁRAS_COLORS[e]||{}).border||"#888"), borderWidth: 0 }]
+      },
+      opts: { plugins: { legend: { position: "right", labels: { color: "#64748b", font: { size: 12, family: "Source Sans 3", weight: "600" }, boxWidth: 12, padding: 8 } } }, cutout: "65%" }
+    },
+    {
+      id: "chartPrior",
+      type: "bar",
+      data: {
+        labels: priors,
+        datasets: [{ data: priors.map(p => +priorSums[p].toFixed(2)), backgroundColor: priors.map(p => PRIOR_COLORS[p]||"#888"), borderRadius: 4, barThickness: 22 }]
+      },
+      opts: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: { grid: { color: "#e2e8f0" }, ticks: { color: "#64748b", font: { family: "Source Sans 3", weight: "600" } } }, y: { grid: { display: false }, ticks: { color: "#64748b", font: { family: "Source Sans 3", weight: "600" } } } } }
+    },
+    {
+      id: "chartYearSum",
+      type: "line",
+      data: {
+        labels: years,
+        datasets: [{ data: years.map(y => +yearSums[y].toFixed(2)), borderColor: "#10b981", backgroundColor: "rgba(16,185,129,0.06)", fill: true, tension: 0.35, pointBackgroundColor: "#10b981", pointRadius: 4 }]
+      },
+      opts: { plugins: { legend: { display: false } }, scales: { x: { grid: { color: "#e2e8f0" }, ticks: { color: "#64748b", font: { family: "Source Sans 3", weight: "600" } } }, y: { grid: { color: "#e2e8f0" }, ticks: { color: "#64748b", font: { family: "Source Sans 3", weight: "600" } } } } }
+    }
+  ];
+
+  const common = { responsive: true, maintainAspectRatio: false, plugins: { tooltip: { bodyColor: "#ffffff", titleColor: "#ffffff", backgroundColor: "#1e293b", borderColor: "#e2e8f0", borderWidth: 1 } }, animation: { duration: 300 } };
+
+  chartDefs.forEach(def => {
+    if (charts[def.id]) { charts[def.id].destroy(); }
+    const ctx = document.getElementById(def.id).getContext("2d");
+    charts[def.id] = new Chart(ctx, { type: def.type, data: def.data, options: { ...common, ...def.opts, plugins: { ...common.plugins, ...(def.opts.plugins || {}) } } });
+  });
+}
+
+function render() {
+  const filtered = getFiltered();
+  updateKPIs(filtered);
+  renderCharts(filtered);
+  renderTable(filtered);
+}
+
+// Filter buttons
+document.querySelectorAll("[data-prior]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-prior]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeFilters.prior = btn.dataset.prior;
+    currentPage = 1;
+    render();
+  });
+});
+
+document.querySelectorAll("[data-eljáras]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-eljáras]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeFilters.eljáras = btn.dataset.eljáras;
+    currentPage = 1;
+    render();
+  });
+});
+
+document.getElementById("searchInput").addEventListener("input", e => {
+  searchQ = e.target.value.trim();
+  currentPage = 1;
+  render();
+});
+
+// Sortable columns
+document.querySelectorAll("thead th[data-col]").forEach(th => {
+  th.addEventListener("click", () => {
+    const col = th.dataset.col;
+    const colMap = { id: "id", prior: "prior", title: "title", eljáras: "eljáras", year: "year", amount: "amount" };
+    if (sortCol === colMap[col]) { sortDir *= -1; }
+    else { sortCol = colMap[col]; sortDir = 1; }
+    document.querySelectorAll("thead th").forEach(h => h.classList.remove("sorted"));
+    th.classList.add("sorted");
+    th.querySelector(".sort-icon").textContent = sortDir === 1 ? "↑" : "↓";
+    render();
+  });
+});
+
+render();
+</script>
+</body>
+</html>
